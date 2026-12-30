@@ -98,6 +98,7 @@ import "../../styles/admin.css";
 								multiple
 								required
 							/>
+							<div class="admin-upload-title-list" id="admin-upload-title-list" hidden></div>
 							<p>JPG, PNG vagy WebP · az eredeti fájl legfeljebb 15 MB · tömörítve legfeljebb 500 KB/kép</p>
 							<button class="admin-primary-button" type="submit">Tömörítés és feltöltés</button>
 						</form>
@@ -134,6 +135,7 @@ import "../../styles/admin.css";
 			const editAlbumLocation = document.querySelector<HTMLInputElement>("#edit-album-location");
 			const uploadForm = document.querySelector<HTMLFormElement>("#admin-upload-form");
 			const fileInput = document.querySelector<HTMLInputElement>("#admin-photo-files");
+			const uploadTitleList = document.querySelector<HTMLElement>("#admin-upload-title-list");
 			const photoList = document.querySelector<HTMLElement>("#admin-photo-list");
 			const photoCount = document.querySelector<HTMLElement>("#admin-photo-count");
 			const deleteAlbumButton = document.querySelector<HTMLButtonElement>("#admin-delete-album");
@@ -148,7 +150,7 @@ import "../../styles/admin.css";
 				!dashboardStatus || !userEmail || !logoutButton || !createAlbumForm ||
 				!albumList || !editor || !editorTitle || !editAlbumForm || !editAlbumTitle ||
 				!editAlbumLocation || !uploadForm ||
-				!fileInput || !photoList || !photoCount || !deleteAlbumButton
+				!fileInput || !uploadTitleList || !photoList || !photoCount || !deleteAlbumButton
 			) {
 				throw new Error("The admin page markup is incomplete.");
 			}
@@ -172,6 +174,37 @@ import "../../styles/admin.css";
 				return trim ? value.trim() : value;
 			};
 
+			const renderUploadTitleFields = () => {
+				const files = Array.from(fileInput.files ?? []);
+				uploadTitleList.replaceChildren();
+				uploadTitleList.hidden = files.length === 0;
+
+				files.forEach((file, index) => {
+					const item = document.createElement("div");
+					item.className = "admin-upload-title-item";
+					const fileName = document.createElement("small");
+					fileName.textContent = file.name;
+					const label = document.createElement("label");
+					label.htmlFor = `upload-photo-title-${index}`;
+					label.textContent = "Kép címe";
+					const input = document.createElement("input");
+					input.id = label.htmlFor;
+					input.name = "photo-title";
+					input.type = "text";
+					input.maxLength = 120;
+					input.required = true;
+					input.dataset.uploadPhotoTitle = "true";
+					input.placeholder = "Adj címet a képnek";
+					item.append(fileName, label, input);
+					uploadTitleList.append(item);
+				});
+			};
+
+			const resetPhotoUpload = () => {
+				fileInput.value = "";
+				renderUploadTitleFields();
+			};
+
 			const loadPhotos = async (albumId: string) => {
 				if (!client) throw new Error("Supabase is not configured.");
 
@@ -188,6 +221,24 @@ import "../../styles/admin.css";
 					renderPhotos();
 				}
 				return data;
+			};
+
+			const savePhotoTitle = async (photo: PhotoRow, title: string) => {
+				if (!client || !activeAlbum) throw new Error("Nincs kiválasztott album.");
+				const targetAlbum = activeAlbum;
+				const { data, error } = await client
+					.from("photos")
+					.update({ title })
+					.eq("id", photo.id)
+					.select("id,album_id,storage_path,source_url,title,alt_text,sort_order,created_at")
+					.single();
+				if (error) throw error;
+
+				if (activeAlbum?.id === targetAlbum.id) {
+					activePhotos = activePhotos.map((currentPhoto) => currentPhoto.id === photo.id ? data : currentPhoto);
+					renderPhotos();
+				}
+				showStatus(dashboardStatus, "A kép címe elmentve.");
 			};
 
 			const renderPhotos = () => {
@@ -219,11 +270,42 @@ import "../../styles/admin.css";
 
 					const details = document.createElement("div");
 					details.className = "admin-photo-details";
-					const title = document.createElement("strong");
-					title.textContent = photo.title || photo.storage_path?.split("/").at(-1) || "Kép";
+					const titleForm = document.createElement("form");
+					titleForm.className = "admin-photo-title-form";
+					const titleLabel = document.createElement("label");
+					titleLabel.htmlFor = `photo-title-${photo.id}`;
+					titleLabel.textContent = "Kép címe";
+					const titleInput = document.createElement("input");
+					titleInput.id = titleLabel.htmlFor;
+					titleInput.name = "title";
+					titleInput.type = "text";
+					titleInput.maxLength = 120;
+					titleInput.required = true;
+					titleInput.value = photo.title;
+					const saveTitleButton = document.createElement("button");
+					saveTitleButton.className = "admin-primary-button";
+					saveTitleButton.type = "submit";
+					saveTitleButton.textContent = "Cím mentése";
+					titleForm.append(titleLabel, titleInput, saveTitleButton);
+					titleForm.addEventListener("submit", (event) => {
+						event.preventDefault();
+						const updatedTitle = titleInput.value.trim();
+						if (!updatedTitle) {
+							showStatus(dashboardStatus, "A kép címe nem lehet üres.", true);
+							titleInput.focus();
+							return;
+						}
+
+						saveTitleButton.disabled = true;
+						void savePhotoTitle(photo, updatedTitle).catch((error: unknown) =>
+							reportError(dashboardStatus, "A kép címét nem sikerült menteni.", error),
+						).finally(() => {
+							saveTitleButton.disabled = false;
+						});
+					});
 					const path = document.createElement("small");
 					path.textContent = photo.storage_path ?? "Külső placeholder kép";
-					details.append(title, path);
+					details.append(titleForm, path);
 
 					const removeButton = document.createElement("button");
 					removeButton.className = "admin-danger-button";
@@ -385,6 +467,8 @@ import "../../styles/admin.css";
 				configMessage.hidden = false;
 				loginPanel.hidden = true;
 			} else {
+				fileInput.addEventListener("change", renderUploadTitleFields);
+
 				loginForm.addEventListener("submit", (event) => {
 					event.preventDefault();
 					const submitButton = loginForm.querySelector<HTMLButtonElement>('button[type="submit"]');
@@ -550,6 +634,14 @@ import "../../styles/admin.css";
 						return;
 					}
 
+					const titleInputs = Array.from(uploadTitleList.querySelectorAll<HTMLInputElement>("[data-upload-photo-title]"));
+					const missingTitleIndex = files.findIndex((_, index) => !titleInputs[index]?.value.trim());
+					if (missingTitleIndex !== -1) {
+						showStatus(dashboardStatus, `${files[missingTitleIndex].name} fájlhoz adj meg címet.`, true);
+						titleInputs[missingTitleIndex]?.focus();
+						return;
+					}
+
 					const invalidFile = files.find((file) => !allowedImageTypes.has(file.type) || file.size > maxOriginalFileSize);
 					if (invalidFile) {
 						showStatus(
@@ -568,10 +660,11 @@ import "../../styles/admin.css";
 						let uploadFailure: unknown;
 						const startingSortOrder = activePhotos.length;
 
-						for (const file of files) {
+						for (const [fileIndex, file] of files.entries()) {
 							const compressedFile = await compressImage(file);
 							const safeFileName = compressedFile.name.replace(/[^\w.-]+/g, "_");
 							const storagePath = `${targetAlbum.id}/${crypto.randomUUID()}-${safeFileName}`;
+							const title = titleInputs[fileIndex].value.trim();
 							try {
 								const { error } = await client.storage
 									.from(GALLERY_BUCKET)
@@ -590,7 +683,6 @@ import "../../styles/admin.css";
 								break;
 							}
 
-							const title = file.name.replace(/\.[^.]+$/, "");
 							try {
 								const { error } = await client.from("photos").insert({
 									album_id: targetAlbum.id,
@@ -619,7 +711,7 @@ import "../../styles/admin.css";
 
 						await loadPhotos(targetAlbum.id);
 						await refreshAlbums();
-						fileInput.value = "";
+						resetPhotoUpload();
 						if (uploadFailure) {
 							reportError(
 								dashboardStatus,
@@ -633,7 +725,7 @@ import "../../styles/admin.css";
 							);
 						}
 					})().catch((error: unknown) => {
-						fileInput.value = "";
+						resetPhotoUpload();
 						reportError(
 							dashboardStatus,
 							`${uploadedCount} kép feltöltve (${(totalBytes / 1024).toFixed(0)} KB); a további feltöltés nem sikerült:`,
