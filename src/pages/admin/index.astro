@@ -1,0 +1,649 @@
+---
+import "../../styles/global.css";
+import "../../styles/admin.css";
+---
+
+<!doctype html>
+<html lang="hu">
+	<head>
+		<meta charset="utf-8" />
+		<link rel="icon" type="image/svg+xml" href={`${import.meta.env.BASE_URL}favicon.svg`} />
+		<link rel="icon" href={`${import.meta.env.BASE_URL}favicon.ico`} />
+		<meta name="viewport" content="width=device-width" />
+		<meta name="robots" content="noindex, nofollow" />
+		<title>Galéria admin | TJ Photography</title>
+	</head>
+	<body class="admin-page">
+		<header class="admin-topbar">
+			<a class="admin-brand" href={import.meta.env.BASE_URL} aria-label="Vissza a főoldalra">
+				<span class="brand-mark">TJ</span>
+				<span>TJ <small>PHOTOGRAPHY</small></span>
+			</a>
+			<a class="admin-back-link" href={import.meta.env.BASE_URL}>Vissza az oldalra <span aria-hidden="true">↗</span></a>
+		</header>
+
+		<main class="admin-shell">
+			<div class="admin-heading">
+				<p class="eyebrow">PRIVÁT FELÜLET</p>
+				<h1>Galéria admin</h1>
+				<p>Esküvői albumok és feltöltött képek kezelése.</p>
+			</div>
+
+			<p class="admin-config-message" id="admin-config-message" role="alert" hidden>
+				Az admin felület még nincs összekötve a Supabase projekttel. Állítsd be a projekt URL-jét és a publikus kulcsot.
+			</p>
+
+			<section class="admin-login" id="admin-login">
+				<h2>Bejelentkezés</h2>
+				<p>Használd a Supabase-ben létrehozott admin fiókodat.</p>
+				<form id="admin-login-form">
+					<label for="admin-email">E-mail-cím</label>
+					<input id="admin-email" name="email" type="email" autocomplete="username" required />
+					<label for="admin-password">Jelszó</label>
+					<input id="admin-password" name="password" type="password" autocomplete="current-password" required />
+					<button class="admin-primary-button" type="submit">Belépés</button>
+					<p class="admin-status" id="admin-login-status" role="status" aria-live="polite"></p>
+				</form>
+			</section>
+
+			<section class="admin-dashboard" id="admin-dashboard" hidden>
+				<div class="admin-dashboard-bar">
+					<p>Bejelentkezve: <strong id="admin-user-email"></strong></p>
+					<button class="admin-secondary-button" id="admin-logout" type="button">Kilépés</button>
+				</div>
+				<p class="admin-status" id="admin-dashboard-status" role="status" aria-live="polite"></p>
+
+				<div class="admin-workspace">
+					<aside class="admin-sidebar">
+						<form class="admin-panel" id="admin-create-album-form">
+							<h2>Új album</h2>
+							<label for="new-album-title">Mappa címe</label>
+							<input id="new-album-title" name="title" type="text" maxlength="120" required />
+							<label for="new-album-location">Helyszín vagy dátum</label>
+							<input id="new-album-location" name="location" type="text" maxlength="120" />
+							<button class="admin-primary-button" type="submit">Mappa létrehozása</button>
+						</form>
+
+						<div class="admin-panel">
+							<h2>Albumok</h2>
+							<div class="admin-album-list" id="admin-album-list"></div>
+						</div>
+					</aside>
+
+					<section class="admin-panel admin-editor" id="admin-editor" aria-labelledby="admin-editor-title" hidden>
+						<div class="admin-editor-heading">
+							<div>
+								<p class="eyebrow">KIVÁLASZTOTT ALBUM</p>
+								<h2 id="admin-editor-title">Album kezelése</h2>
+							</div>
+							<button class="admin-danger-button" id="admin-delete-album" type="button">Album törlése</button>
+						</div>
+
+						<form id="admin-edit-album-form">
+							<label for="edit-album-title">Mappa címe</label>
+							<input id="edit-album-title" name="title" type="text" maxlength="120" required />
+							<label for="edit-album-location">Helyszín vagy dátum</label>
+							<input id="edit-album-location" name="location" type="text" maxlength="120" />
+							<button class="admin-primary-button" type="submit">Módosítások mentése</button>
+						</form>
+
+						<form class="admin-upload-form" id="admin-upload-form">
+							<h3>Képek feltöltése</h3>
+							<label for="admin-photo-files">Válassz egy vagy több képet</label>
+							<input
+								id="admin-photo-files"
+								name="photos"
+								type="file"
+								accept="image/jpeg,image/png,image/webp"
+								multiple
+								required
+							/>
+							<p>JPG, PNG vagy WebP · legfeljebb 15 MB képenként</p>
+							<button class="admin-primary-button" type="submit">Képek feltöltése</button>
+						</form>
+
+						<div class="admin-photo-list-heading">
+							<h3>Album képei</h3>
+							<span id="admin-photo-count"></span>
+						</div>
+						<div class="admin-photo-list" id="admin-photo-list"></div>
+					</section>
+				</div>
+			</section>
+		</main>
+
+		<script>
+			import { GALLERY_BUCKET, supabase, type AlbumRow, type PhotoRow } from "../../lib/supabase";
+
+			const client = supabase;
+			const configMessage = document.querySelector<HTMLElement>("#admin-config-message");
+			const loginPanel = document.querySelector<HTMLElement>("#admin-login");
+			const loginForm = document.querySelector<HTMLFormElement>("#admin-login-form");
+			const loginStatus = document.querySelector<HTMLElement>("#admin-login-status");
+			const dashboard = document.querySelector<HTMLElement>("#admin-dashboard");
+			const dashboardStatus = document.querySelector<HTMLElement>("#admin-dashboard-status");
+			const userEmail = document.querySelector<HTMLElement>("#admin-user-email");
+			const logoutButton = document.querySelector<HTMLButtonElement>("#admin-logout");
+			const createAlbumForm = document.querySelector<HTMLFormElement>("#admin-create-album-form");
+			const albumList = document.querySelector<HTMLElement>("#admin-album-list");
+			const editor = document.querySelector<HTMLElement>("#admin-editor");
+			const editorTitle = document.querySelector<HTMLElement>("#admin-editor-title");
+			const editAlbumForm = document.querySelector<HTMLFormElement>("#admin-edit-album-form");
+			const editAlbumTitle = document.querySelector<HTMLInputElement>("#edit-album-title");
+			const editAlbumLocation = document.querySelector<HTMLInputElement>("#edit-album-location");
+			const uploadForm = document.querySelector<HTMLFormElement>("#admin-upload-form");
+			const fileInput = document.querySelector<HTMLInputElement>("#admin-photo-files");
+			const photoList = document.querySelector<HTMLElement>("#admin-photo-list");
+			const photoCount = document.querySelector<HTMLElement>("#admin-photo-count");
+			const deleteAlbumButton = document.querySelector<HTMLButtonElement>("#admin-delete-album");
+			const maxFileSize = 15 * 1024 * 1024;
+			const allowedImageTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
+			let albums: AlbumRow[] = [];
+			let activeAlbum: AlbumRow | null = null;
+			let activePhotos: PhotoRow[] = [];
+
+			if (
+				!configMessage || !loginPanel || !loginForm || !loginStatus || !dashboard ||
+				!dashboardStatus || !userEmail || !logoutButton || !createAlbumForm ||
+				!albumList || !editor || !editorTitle || !editAlbumForm || !editAlbumTitle ||
+				!editAlbumLocation || !uploadForm ||
+				!fileInput || !photoList || !photoCount || !deleteAlbumButton
+			) {
+				throw new Error("The admin page markup is incomplete.");
+			}
+
+			const errorMessage = (error: unknown) =>
+				error instanceof Error ? error.message : String(error);
+
+			const showStatus = (element: HTMLElement, message: string, isError = false) => {
+				element.textContent = message;
+				element.dataset.state = isError ? "error" : "success";
+			};
+
+			const reportError = (element: HTMLElement, context: string, error: unknown) => {
+				console.error(context, error);
+				showStatus(element, `${context} ${errorMessage(error)}`, true);
+			};
+
+			const getInput = (form: HTMLFormElement, name: string, trim = true) => {
+				const value = new FormData(form).get(name);
+				if (typeof value !== "string") return "";
+				return trim ? value.trim() : value;
+			};
+
+			const loadPhotos = async (albumId: string) => {
+				if (!client) throw new Error("Supabase is not configured.");
+
+				const { data, error } = await client
+					.from("photos")
+					.select("id,album_id,storage_path,source_url,title,alt_text,sort_order,created_at")
+					.eq("album_id", albumId)
+					.order("sort_order", { ascending: true })
+					.order("created_at", { ascending: true });
+
+				if (error) throw error;
+				if (activeAlbum?.id === albumId) {
+					activePhotos = data;
+					renderPhotos();
+				}
+				return data;
+			};
+
+			const renderPhotos = () => {
+				if (!client || !photoList || !photoCount) return;
+
+				photoCount.textContent = `${activePhotos.length} kép`;
+				photoList.replaceChildren();
+
+				if (activePhotos.length === 0) {
+					const emptyMessage = document.createElement("p");
+					emptyMessage.className = "admin-empty";
+					emptyMessage.textContent = "Ebben a mappában még nincs kép.";
+					photoList.append(emptyMessage);
+					return;
+				}
+
+				activePhotos.forEach((photo) => {
+					const item = document.createElement("article");
+					item.className = "admin-photo-item";
+
+					const image = document.createElement("img");
+					const imageSource = photo.source_url ?? (photo.storage_path
+						? client.storage.from(GALLERY_BUCKET).getPublicUrl(photo.storage_path).data.publicUrl
+						: null);
+					if (!imageSource) throw new Error(`Photo ${photo.id} has no image source.`);
+					image.src = imageSource;
+					image.alt = photo.alt_text || photo.title || "Feltöltött esküvői kép";
+					image.loading = "lazy";
+
+					const details = document.createElement("div");
+					details.className = "admin-photo-details";
+					const title = document.createElement("strong");
+					title.textContent = photo.title || photo.storage_path?.split("/").at(-1) || "Kép";
+					const path = document.createElement("small");
+					path.textContent = photo.storage_path ?? "Külső placeholder kép";
+					details.append(title, path);
+
+					const removeButton = document.createElement("button");
+					removeButton.className = "admin-danger-button";
+					removeButton.type = "button";
+					removeButton.textContent = "Kép törlése";
+					removeButton.addEventListener("click", () => {
+						void deletePhoto(photo).catch((error: unknown) =>
+							reportError(dashboardStatus, "A kép törlése nem sikerült.", error),
+						);
+					});
+
+					item.append(image, details, removeButton);
+					photoList.append(item);
+				});
+			};
+
+			const refreshAlbums = async () => {
+				if (!client || !albumList) throw new Error("Supabase is not configured.");
+
+				const { data: albumRows, error: albumsError } = await client
+					.from("albums")
+					.select("id,title,location,sort_order,created_at")
+					.order("sort_order", { ascending: true })
+					.order("created_at", { ascending: true });
+
+				if (albumsError) throw albumsError;
+
+				const { data: photoRows, error: photosError } = await client
+					.from("photos")
+					.select("id,album_id");
+
+				if (photosError) throw photosError;
+
+				albums = albumRows;
+				const photoCounts = new Map<string, number>();
+				photoRows.forEach((photo) => {
+					photoCounts.set(photo.album_id, (photoCounts.get(photo.album_id) ?? 0) + 1);
+				});
+
+				albumList.replaceChildren();
+				if (albums.length === 0) {
+					const emptyMessage = document.createElement("p");
+					emptyMessage.className = "admin-empty";
+					emptyMessage.textContent = "Még nincs album. Hozz létre egyet az űrlapon.";
+					albumList.append(emptyMessage);
+				}
+
+				albums.forEach((album) => {
+					const button = document.createElement("button");
+					button.className = "admin-album-button";
+					button.type = "button";
+					button.setAttribute("aria-pressed", String(activeAlbum?.id === album.id));
+
+					const title = document.createElement("strong");
+					title.textContent = album.title;
+					const count = document.createElement("small");
+					count.textContent = `${photoCounts.get(album.id) ?? 0} kép`;
+					button.append(title, count);
+					button.addEventListener("click", () => {
+						void selectAlbum(album).catch((error: unknown) =>
+							reportError(dashboardStatus, "Az album betöltése nem sikerült.", error),
+						);
+					});
+					albumList.append(button);
+				});
+			};
+
+			const selectAlbum = async (album: AlbumRow) => {
+				activeAlbum = album;
+				editor.hidden = false;
+				editorTitle.textContent = album.title;
+				editAlbumTitle.value = album.title;
+				editAlbumLocation.value = album.location;
+				await loadPhotos(album.id);
+				await refreshAlbums();
+			};
+
+			const deletePhoto = async (photo: PhotoRow) => {
+				if (!client || !activeAlbum) throw new Error("Nincs kiválasztott album.");
+				const targetAlbum = activeAlbum;
+				if (!window.confirm("Biztosan törlöd ezt a képet?")) return;
+
+				const { error: rowError } = await client.from("photos").delete().eq("id", photo.id);
+				if (rowError) throw rowError;
+
+				let storageError: unknown;
+				if (photo.storage_path) {
+					try {
+						const { error } = await client.storage.from(GALLERY_BUCKET).remove([photo.storage_path]);
+						if (error) throw error;
+					} catch (error) {
+						storageError = error;
+					}
+				}
+
+				let refreshError: unknown;
+				try {
+					await loadPhotos(targetAlbum.id);
+					await refreshAlbums();
+				} catch (error) {
+					refreshError = error;
+				}
+
+				if (storageError || refreshError) {
+					const details = [
+						storageError ? "a tárhelyfájl törlése nem sikerült" : "",
+						refreshError ? `a galéria frissítése nem sikerült: ${errorMessage(refreshError)}` : "",
+					].filter(Boolean).join("; ");
+					if (storageError) console.error("Could not remove the deleted photo from Supabase Storage.", storageError);
+					if (refreshError) console.error("Could not refresh the gallery after deleting a photo.", refreshError);
+					showStatus(
+						dashboardStatus,
+						`A kép törlődött, de ${details}${storageError ? ". Ellenőrizd a Supabase Storage-ot" : ""}.`,
+						true,
+					);
+					return;
+				}
+
+				showStatus(dashboardStatus, "A kép törölve.");
+			};
+
+			const showDashboard = async () => {
+				if (!client) return;
+
+				try {
+					const { data: userData, error: userError } = await client.auth.getUser();
+					if (userError) throw userError;
+					if (!userData.user) throw new Error("A bejelentkezés lejárt. Jelentkezz be újra.");
+
+					const { data: isAdmin, error: permissionError } = await client.rpc("is_gallery_admin");
+					if (permissionError) throw permissionError;
+					if (!isAdmin) {
+						const { error: signOutError } = await client.auth.signOut();
+						if (signOutError) console.error("Could not sign out a non-admin user.", signOutError);
+						showStatus(loginStatus, "Ehhez a fiókhoz nincs admin jogosultság.", true);
+						return;
+					}
+
+					userEmail.textContent = userData.user.email ?? "";
+					loginPanel.hidden = true;
+					dashboard.hidden = false;
+				} catch (error) {
+					const { error: signOutError } = await client.auth.signOut();
+					if (signOutError) console.error("Could not clear the unverified admin session.", signOutError);
+					loginPanel.hidden = false;
+					dashboard.hidden = true;
+					reportError(loginStatus, "Az admin jogosultság ellenőrzése nem sikerült.", error);
+					return;
+				}
+
+				try {
+					await refreshAlbums();
+				} catch (error) {
+					reportError(dashboardStatus, "Az albumok betöltése nem sikerült.", error);
+				}
+			};
+
+			if (!client) {
+				configMessage.hidden = false;
+				loginPanel.hidden = true;
+			} else {
+				loginForm.addEventListener("submit", (event) => {
+					event.preventDefault();
+					const submitButton = loginForm.querySelector<HTMLButtonElement>('button[type="submit"]');
+					if (!submitButton) throw new Error("The login button is missing.");
+
+					submitButton.disabled = true;
+					showStatus(loginStatus, "Bejelentkezés folyamatban…");
+					void client.auth.signInWithPassword({
+						email: getInput(loginForm, "email"),
+						password: getInput(loginForm, "password", false),
+					}).then(async ({ error }) => {
+						if (error) throw error;
+						await showDashboard();
+					}).catch((error: unknown) => {
+						reportError(loginStatus, "A bejelentkezés nem sikerült.", error);
+					}).finally(() => {
+						submitButton.disabled = false;
+					});
+				});
+
+				logoutButton.addEventListener("click", () => {
+					logoutButton.disabled = true;
+					void client.auth.signOut().then(({ error }) => {
+						if (error) throw error;
+						activeAlbum = null;
+						activePhotos = [];
+						editor.hidden = true;
+						dashboard.hidden = true;
+						loginPanel.hidden = false;
+						loginForm.reset();
+						showStatus(loginStatus, "Sikeresen kijelentkeztél.");
+					}).catch((error: unknown) => {
+						reportError(dashboardStatus, "A kijelentkezés nem sikerült.", error);
+					}).finally(() => {
+						logoutButton.disabled = false;
+					});
+				});
+
+				createAlbumForm.addEventListener("submit", (event) => {
+					event.preventDefault();
+					const submitButton = createAlbumForm.querySelector<HTMLButtonElement>('button[type="submit"]');
+					if (!submitButton) throw new Error("The create-album button is missing.");
+
+					submitButton.disabled = true;
+					void (async () => {
+						const { data, error } = await client.from("albums").insert({
+							title: getInput(createAlbumForm, "title"),
+							location: getInput(createAlbumForm, "location"),
+							sort_order: albums.length === 0 ? 0 : Math.max(...albums.map((album) => album.sort_order)) + 1,
+						}).select("id,title,location,sort_order,created_at").single();
+						if (error) throw error;
+
+						await refreshAlbums();
+						await selectAlbum(data);
+						createAlbumForm.reset();
+						showStatus(dashboardStatus, "Az új album létrejött.");
+					})().catch((error: unknown) => {
+						reportError(dashboardStatus, "Az album létrehozása nem sikerült.", error);
+					}).finally(() => {
+						submitButton.disabled = false;
+					});
+				});
+
+				editAlbumForm.addEventListener("submit", (event) => {
+					event.preventDefault();
+					if (!activeAlbum) return;
+					const targetAlbum = activeAlbum;
+					const submitButton = editAlbumForm.querySelector<HTMLButtonElement>('button[type="submit"]');
+					if (!submitButton) throw new Error("The save-album button is missing.");
+
+					submitButton.disabled = true;
+					void (async () => {
+						const { data, error } = await client.from("albums").update({
+							title: getInput(editAlbumForm, "title"),
+							location: getInput(editAlbumForm, "location"),
+						}).eq("id", targetAlbum.id)
+							.select("id,title,location,sort_order,created_at")
+							.single();
+						if (error) throw error;
+
+						if (activeAlbum?.id === targetAlbum.id) {
+							activeAlbum = data;
+							editorTitle.textContent = data.title;
+							editAlbumTitle.value = data.title;
+							editAlbumLocation.value = data.location;
+						}
+						await refreshAlbums();
+						showStatus(dashboardStatus, "Az album adatai frissültek.");
+					})().catch((error: unknown) => {
+						reportError(dashboardStatus, "Az album mentése nem sikerült.", error);
+					}).finally(() => {
+						submitButton.disabled = false;
+					});
+				});
+
+				deleteAlbumButton.addEventListener("click", () => {
+					if (!activeAlbum || !window.confirm(`Biztosan törlöd a(z) „${activeAlbum.title}” albumot és minden képét?`)) return;
+					const targetAlbum = activeAlbum;
+					deleteAlbumButton.disabled = true;
+
+					void (async () => {
+						const paths = activePhotos
+							.map((photo) => photo.storage_path)
+							.filter((path): path is string => path !== null);
+						const { error } = await client.from("albums").delete().eq("id", targetAlbum.id);
+						if (error) throw error;
+
+						if (activeAlbum?.id === targetAlbum.id) {
+							activeAlbum = null;
+							activePhotos = [];
+							editor.hidden = true;
+						}
+
+						let refreshError: unknown;
+						try {
+							await refreshAlbums();
+						} catch (error) {
+							refreshError = error;
+						}
+
+						let storageError: unknown;
+						if (paths.length > 0) {
+							try {
+								const { error } = await client.storage.from(GALLERY_BUCKET).remove(paths);
+								if (error) throw error;
+							} catch (error) {
+								storageError = error;
+							}
+						}
+
+						if (refreshError || storageError) {
+							const details = [
+								refreshError ? `az albumlista frissítése nem sikerült: ${errorMessage(refreshError)}` : "",
+								storageError ? "néhány tárhelyfájl törlése nem sikerült" : "",
+							].filter(Boolean).join("; ");
+							if (refreshError) console.error("Could not refresh albums after deleting an album.", refreshError);
+							if (storageError) console.error("Could not remove album files from Supabase Storage.", storageError);
+							showStatus(
+								dashboardStatus,
+								`Az album törlődött, de ${details}${storageError ? ". Ellenőrizd a Supabase Storage-ot" : ""}.`,
+								true,
+							);
+							return;
+						}
+
+						showStatus(dashboardStatus, "Az album és a képei törölve.");
+					})().catch((error: unknown) => {
+						reportError(dashboardStatus, "Az album törlése nem sikerült.", error);
+					}).finally(() => {
+						deleteAlbumButton.disabled = false;
+					});
+				});
+
+				uploadForm.addEventListener("submit", (event) => {
+					event.preventDefault();
+					if (!activeAlbum) return;
+					const targetAlbum = activeAlbum;
+					const files = Array.from(fileInput.files ?? []);
+					const submitButton = uploadForm.querySelector<HTMLButtonElement>('button[type="submit"]');
+					if (!submitButton) throw new Error("The upload button is missing.");
+					if (files.length === 0) {
+						showStatus(dashboardStatus, "Válassz ki legalább egy képet.", true);
+						return;
+					}
+
+					const invalidFile = files.find((file) => !allowedImageTypes.has(file.type) || file.size > maxFileSize);
+					if (invalidFile) {
+						showStatus(
+							dashboardStatus,
+							`A(z) ${invalidFile.name} fájl nem támogatott vagy nagyobb 15 MB-nál.`,
+							true,
+						);
+						return;
+					}
+
+					submitButton.disabled = true;
+					let uploadedCount = 0;
+					void (async () => {
+						let uploadFailure: unknown;
+						const startingSortOrder = activePhotos.length;
+
+						for (const file of files) {
+							const safeFileName = file.name.replace(/[^\w.-]+/g, "_");
+							const storagePath = `${targetAlbum.id}/${crypto.randomUUID()}-${safeFileName}`;
+							try {
+								const { error } = await client.storage
+									.from(GALLERY_BUCKET)
+									.upload(storagePath, file, { contentType: file.type, upsert: false });
+								if (error) throw error;
+							} catch (error) {
+								try {
+									const { error: cleanupError } = await client.storage.from(GALLERY_BUCKET).remove([storagePath]);
+									if (cleanupError) throw cleanupError;
+									uploadFailure = error;
+								} catch (cleanupError) {
+									uploadFailure = new Error(
+										`${errorMessage(error)}; a bizonytalan állapotú fájl eltávolítása sem sikerült: ${errorMessage(cleanupError)}`,
+									);
+								}
+								break;
+							}
+
+							const title = file.name.replace(/\.[^.]+$/, "");
+							try {
+								const { error } = await client.from("photos").insert({
+									album_id: targetAlbum.id,
+									storage_path: storagePath,
+									title,
+									alt_text: title,
+									sort_order: startingSortOrder + uploadedCount,
+								});
+								if (error) throw error;
+							} catch (error) {
+								try {
+									const { error: cleanupError } = await client.storage.from(GALLERY_BUCKET).remove([storagePath]);
+									if (cleanupError) throw cleanupError;
+									uploadFailure = new Error(`${errorMessage(error)}; a nem mentett feltöltést eltávolítottam a tárhelyről.`);
+								} catch (cleanupError) {
+									uploadFailure = new Error(
+										`${errorMessage(error)}; a feltöltött fájl eltávolítása sem sikerült: ${errorMessage(cleanupError)}`,
+									);
+								}
+								break;
+							}
+
+							uploadedCount += 1;
+						}
+
+						await loadPhotos(targetAlbum.id);
+						await refreshAlbums();
+						fileInput.value = "";
+						if (uploadFailure) {
+							reportError(
+								dashboardStatus,
+								`${uploadedCount} kép feltöltve; a további feltöltés megszakadt:`,
+								uploadFailure,
+							);
+						} else {
+							showStatus(dashboardStatus, `${uploadedCount} kép sikeresen feltöltve.`);
+						}
+					})().catch((error: unknown) => {
+						fileInput.value = "";
+						reportError(
+							dashboardStatus,
+							`${uploadedCount} kép feltöltve; a további feltöltés nem sikerült:`,
+							error,
+						);
+					}).finally(() => {
+						submitButton.disabled = false;
+					});
+				});
+
+				void client.auth.getSession().then(({ data, error }) => {
+					if (error) throw error;
+					if (data.session) return showDashboard();
+					return undefined;
+				}).catch((error: unknown) => {
+					reportError(loginStatus, "A meglévő munkamenet ellenőrzése nem sikerült.", error);
+				});
+			}
+		</script>
+	</body>
+</html>

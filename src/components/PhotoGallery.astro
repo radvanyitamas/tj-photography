@@ -124,7 +124,18 @@ const imageUrl = (image: string, width: number, quality: number) =>
 		))}
 	</div>
 
-	{albums.map((album) => (
+	<p
+		class="gallery-data-status"
+		id="gallery-data-status"
+		role="status"
+		aria-live="polite"
+		data-hu="A galéria betöltése nem sikerült."
+		data-en="The gallery could not be loaded."
+		hidden
+	></p>
+
+	<div class="album-panels">
+		{albums.map((album) => (
 		<section
 			class="album-detail"
 			id={`album-details-${album.id}`}
@@ -180,7 +191,8 @@ const imageUrl = (image: string, width: number, quality: number) =>
 				))}
 			</div>
 		</section>
-	))}
+		))}
+	</div>
 
 	<dialog class="lightbox" aria-label="Képnézegető" data-label-hu="Képnézegető" data-label-en="Photo viewer">
 		<div class="lightbox-frame">

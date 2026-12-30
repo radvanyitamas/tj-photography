@@ -63,8 +63,9 @@ import "../styles/global.css";
 		</main>
 		<SiteFooter />
 		<script>
+			import { fetchPublicGallery, supabase, type PublicGalleryAlbum } from "../lib/supabase";
+
 			const languageButtons = document.querySelectorAll<HTMLButtonElement>("[data-set-language]");
-			const translatableElements = document.querySelectorAll<HTMLElement>("[data-hu][data-en]");
 			const menuButton = document.querySelector<HTMLButtonElement>(".menu-toggle");
 			const siteNav = document.querySelector<HTMLElement>(".site-nav");
 			const languageGroup = document.querySelector<HTMLElement>(".language-switch");
@@ -72,9 +73,9 @@ import "../styles/global.css";
 			const portraitToggle = document.querySelector<HTMLButtonElement>(".portrait-color-toggle");
 			const portraitWrap = portraitToggle?.closest<HTMLElement>(".about-image-wrap");
 			const portraitToggleLabel = portraitToggle?.querySelector<HTMLElement>(".portrait-color-toggle-label");
-			const albumButtons = Array.from(document.querySelectorAll<HTMLButtonElement>(".album-select"));
-			const albumDetails = Array.from(document.querySelectorAll<HTMLElement>(".album-detail"));
-			const allGalleryItems = Array.from(document.querySelectorAll<HTMLButtonElement>(".gallery-open"));
+			const albumSelector = document.querySelector<HTMLElement>(".album-selector");
+			const albumPanels = document.querySelector<HTMLElement>(".album-panels");
+			const galleryDataStatus = document.querySelector<HTMLElement>("#gallery-data-status");
 			const galleryDialog = document.querySelector<HTMLDialogElement>(".lightbox");
 			const lightboxFrame = document.querySelector<HTMLElement>(".lightbox-frame");
 			const lightboxImage = document.querySelector<HTMLImageElement>(".lightbox-image");
@@ -83,10 +84,16 @@ import "../styles/global.css";
 			const lightboxLocation = document.querySelector<HTMLElement>(".lightbox-caption span");
 			const fullscreenButton = document.querySelector<HTMLButtonElement>(".lightbox-fullscreen");
 			let currentGalleryIndex = 0;
+			let albumButtons: HTMLButtonElement[] = [];
+			let albumDetails: HTMLElement[] = [];
+			let allGalleryItems: HTMLButtonElement[] = [];
 			let activeGalleryItems: HTMLButtonElement[] = [];
 
 			if (!galleryDialog || !lightboxFrame || !lightboxImage || !lightboxCounter || !lightboxTitle || !lightboxLocation || !fullscreenButton) {
 				throw new Error("The photo viewer markup is incomplete.");
+			}
+			if (!albumSelector || !albumPanels || !galleryDataStatus) {
+				throw new Error("The wedding album markup is incomplete.");
 			}
 
 			const renderLightboxImage = () => {
@@ -106,6 +113,209 @@ import "../styles/global.css";
 				lightboxTitle.textContent = title;
 				lightboxLocation.textContent = location;
 				lightboxCounter.textContent = `${String(currentGalleryIndex + 1).padStart(2, "0")} / ${String(activeGalleryItems.length).padStart(2, "0")}`;
+			};
+
+			const setLocalizedText = (element: HTMLElement, hu: string, en: string) => {
+				element.dataset.hu = hu;
+				element.dataset.en = en;
+				element.textContent = document.documentElement.lang === "en" ? en : hu;
+			};
+
+			const createLocalizedText = (tagName: string, className: string, hu: string, en: string) => {
+				const element = document.createElement(tagName);
+				element.className = className;
+				setLocalizedText(element, hu, en);
+				return element;
+			};
+
+			const renderSupabaseGallery = (albums: PublicGalleryAlbum[]) => {
+				albumSelector.replaceChildren();
+				albumPanels.replaceChildren();
+
+				if (albums.length === 0) {
+					albumSelector.hidden = true;
+					setLocalizedText(
+						galleryDataStatus,
+						"Még nincs esküvői album feltöltve.",
+						"No wedding albums have been added yet.",
+					);
+					galleryDataStatus.hidden = false;
+					return;
+				}
+
+				albumSelector.hidden = false;
+				galleryDataStatus.hidden = true;
+
+				albums.forEach((album, albumIndex) => {
+					const panelId = `album-details-${album.id}`;
+					const titleId = `album-title-${album.id}`;
+					const title = album.title;
+					const locationHu = album.location || "Helyszín nincs megadva";
+					const locationEn = album.location || "Location not set";
+
+					const albumButton = document.createElement("button");
+					albumButton.className = "album-select";
+					albumButton.type = "button";
+					albumButton.dataset.albumId = album.id;
+					albumButton.setAttribute("aria-controls", panelId);
+					albumButton.setAttribute("aria-pressed", "false");
+					const albumLabelHu = `Album megnyitása: ${title}`;
+					const albumLabelEn = `Open album: ${title}`;
+					albumButton.dataset.labelHu = albumLabelHu;
+					albumButton.dataset.labelEn = albumLabelEn;
+					albumButton.setAttribute(
+						"aria-label",
+						document.documentElement.lang === "en" ? albumLabelEn : albumLabelHu,
+					);
+
+					const cover = document.createElement("span");
+					cover.className = "album-card-image";
+					const firstPhoto = album.photos[0];
+					if (firstPhoto) {
+						const coverImage = document.createElement("img");
+						coverImage.src = firstPhoto.publicUrl;
+						coverImage.alt = "";
+						coverImage.loading = "lazy";
+						cover.append(coverImage);
+					} else {
+						cover.classList.add("album-card-image-empty");
+					}
+
+					const number = document.createElement("span");
+					number.className = "album-card-index";
+					number.textContent = String(albumIndex + 1).padStart(2, "0");
+					const photoCount = document.createElement("span");
+					photoCount.className = "album-card-count";
+					setLocalizedText(photoCount, `${album.photos.length} KÉP`, `${album.photos.length} PHOTOS`);
+					cover.append(number, photoCount);
+
+					const caption = document.createElement("span");
+					caption.className = "album-card-caption";
+					caption.append(
+						createLocalizedText("strong", "", title, title),
+						createLocalizedText("span", "", locationHu, locationEn),
+					);
+					albumButton.append(cover, caption);
+					albumSelector.append(albumButton);
+
+					const panel = document.createElement("section");
+					panel.className = "album-detail";
+					panel.id = panelId;
+					panel.setAttribute("aria-labelledby", titleId);
+					panel.hidden = true;
+
+					const heading = document.createElement("div");
+					heading.className = "album-detail-heading";
+					const headingCopy = document.createElement("div");
+					headingCopy.append(createLocalizedText("p", "eyebrow", "A TÖRTÉNET", "THE STORY"));
+					const albumTitle = createLocalizedText("h3", "", title, title);
+					albumTitle.id = titleId;
+					headingCopy.append(albumTitle);
+					const panelPhotoCount = createLocalizedText(
+						"p",
+						"album-detail-count",
+						`${album.photos.length} kép`,
+						`${album.photos.length} photos`,
+					);
+					heading.append(headingCopy, panelPhotoCount);
+
+					const photoGrid = document.createElement("div");
+					photoGrid.className = `gallery-grid album-photo-grid album-photo-count-${album.photos.length}`;
+					if (album.photos.length === 0) {
+						photoGrid.append(
+							createLocalizedText(
+								"p",
+								"album-empty",
+								"Ebben a mappában még nincs kép.",
+								"No photos have been added to this album yet.",
+							),
+						);
+					}
+
+					album.photos.forEach((photo, photoIndex) => {
+						const figure = document.createElement("figure");
+						figure.className = "gallery-card";
+
+						const image = document.createElement("img");
+						image.src = photo.publicUrl;
+						image.alt = photo.alt_text || photo.title || title;
+						image.dataset.altHu = image.alt;
+						image.dataset.altEn = image.alt;
+						image.loading = "lazy";
+
+						const openButton = document.createElement("button");
+						openButton.className = "gallery-open";
+						openButton.type = "button";
+						openButton.dataset.fullSrc = photo.publicUrl;
+						openButton.dataset.alt = image.alt;
+						const photoLabel = photo.title || title;
+						const openLabelHu = `Nagyítás: ${photoLabel}`;
+						const openLabelEn = `View photo: ${photoLabel}`;
+						openButton.dataset.labelHu = openLabelHu;
+						openButton.dataset.labelEn = openLabelEn;
+						openButton.setAttribute(
+							"aria-label",
+							document.documentElement.lang === "en" ? openLabelEn : openLabelHu,
+						);
+
+						const captionRow = document.createElement("figcaption");
+						const photoNumber = document.createElement("span");
+						photoNumber.className = "gallery-number";
+						photoNumber.textContent = String(photoIndex + 1).padStart(2, "0");
+						const captionCopy = document.createElement("span");
+						captionCopy.className = "gallery-caption";
+						captionCopy.append(
+							createLocalizedText("strong", "", photo.title || title, photo.title || title),
+							createLocalizedText("small", "", locationHu, locationEn),
+						);
+						const arrow = document.createElement("span");
+						arrow.className = "gallery-arrow";
+						arrow.setAttribute("aria-hidden", "true");
+						arrow.textContent = "↗";
+						captionRow.append(photoNumber, captionCopy, arrow);
+
+						figure.append(image, openButton, captionRow);
+						photoGrid.append(figure);
+					});
+
+					panel.append(heading, photoGrid);
+					albumPanels.append(panel);
+				});
+			};
+
+			const bindGalleryControls = () => {
+				albumButtons = Array.from(albumSelector.querySelectorAll<HTMLButtonElement>(".album-select"));
+				albumDetails = Array.from(albumPanels.querySelectorAll<HTMLElement>(".album-detail"));
+				allGalleryItems = Array.from(albumPanels.querySelectorAll<HTMLButtonElement>(".gallery-open"));
+				activeGalleryItems = [];
+
+				albumButtons.forEach((button) => {
+					button.addEventListener("click", () => {
+						const panelId = button.getAttribute("aria-controls");
+						const selectedPanel = panelId ? document.getElementById(panelId) : null;
+						if (!(selectedPanel instanceof HTMLElement) || !albumDetails.includes(selectedPanel)) {
+							throw new Error("The selected wedding album is missing its photo gallery.");
+						}
+
+						albumDetails.forEach((panel) => {
+							panel.hidden = panel !== selectedPanel;
+						});
+						albumButtons.forEach((albumButton) => {
+							albumButton.setAttribute("aria-pressed", String(albumButton === button));
+						});
+						activeGalleryItems = Array.from(selectedPanel.querySelectorAll<HTMLButtonElement>(".gallery-open"));
+					});
+				});
+
+				allGalleryItems.forEach((trigger) => {
+					trigger.addEventListener("click", () => {
+						const index = activeGalleryItems.indexOf(trigger);
+						if (index === -1) throw new Error("A photo was opened outside the selected wedding album.");
+						currentGalleryIndex = index;
+						renderLightboxImage();
+						galleryDialog.showModal();
+					});
+				});
 			};
 
 			const updateFullscreenButton = () => {
@@ -147,7 +357,7 @@ import "../styles/global.css";
 					if (language !== "hu" && language !== "en") return;
 
 					document.documentElement.lang = language;
-					translatableElements.forEach((element) => {
+					document.querySelectorAll<HTMLElement>("[data-hu][data-en]").forEach((element) => {
 						const translation = element.dataset[language];
 						if (translation) element.textContent = translation;
 					});
@@ -197,36 +407,28 @@ import "../styles/global.css";
 				updatePortraitToggle();
 			});
 
-			albumButtons.forEach((button) => {
-				button.addEventListener("click", () => {
-					const panelId = button.getAttribute("aria-controls");
-					const selectedPanel = panelId ? document.getElementById(panelId) : null;
-					if (!(selectedPanel instanceof HTMLElement) || !albumDetails.includes(selectedPanel)) {
-						throw new Error("The selected wedding album is missing its photo gallery.");
-					}
-
-					albumDetails.forEach((panel) => {
-						panel.hidden = panel !== selectedPanel;
-					});
-					albumButtons.forEach((albumButton) => {
-						albumButton.setAttribute("aria-pressed", String(albumButton === button));
-					});
-					activeGalleryItems = Array.from(selectedPanel.querySelectorAll<HTMLButtonElement>(".gallery-open"));
-					if (activeGalleryItems.length === 0) {
-						throw new Error("The selected wedding album has no photos.");
-					}
+			bindGalleryControls();
+			if (supabase) {
+				albumSelector.hidden = true;
+				galleryDataStatus.hidden = false;
+				setLocalizedText(galleryDataStatus, "Galéria betöltése…", "Loading wedding albums…");
+				void fetchPublicGallery().then((albums) => {
+					renderSupabaseGallery(albums);
+					bindGalleryControls();
+				}).catch((error: unknown) => {
+					console.error("Could not load the public wedding gallery from Supabase.", error);
+					albumSelector.replaceChildren();
+					albumPanels.replaceChildren();
+					albumSelector.hidden = true;
+					setLocalizedText(
+						galleryDataStatus,
+						"A galéria jelenleg nem érhető el. Kérjük, próbáld újra később.",
+						"The gallery is currently unavailable. Please try again later.",
+					);
+					galleryDataStatus.hidden = false;
+					bindGalleryControls();
 				});
-			});
-
-			allGalleryItems.forEach((trigger) => {
-				trigger.addEventListener("click", () => {
-					const index = activeGalleryItems.indexOf(trigger);
-					if (index === -1) throw new Error("A photo was opened outside the selected wedding album.");
-					currentGalleryIndex = index;
-					renderLightboxImage();
-					galleryDialog.showModal();
-				});
-			});
+			}
 
 			document.querySelector(".lightbox-close")?.addEventListener("click", () => galleryDialog.close());
 			document.querySelector(".lightbox-prev")?.addEventListener("click", () => {
