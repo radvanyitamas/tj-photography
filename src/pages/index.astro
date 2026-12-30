@@ -304,6 +304,10 @@ import "../styles/global.css";
 							albumButton.setAttribute("aria-pressed", String(albumButton === button));
 						});
 						activeGalleryItems = Array.from(selectedPanel.querySelectorAll<HTMLButtonElement>(".gallery-open"));
+						selectedPanel.scrollIntoView({
+							behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+							block: "start",
+						});
 					});
 				});
 

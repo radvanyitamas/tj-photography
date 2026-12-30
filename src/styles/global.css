@@ -472,6 +472,7 @@ img {
 	margin-top: 68px;
 	padding-top: 30px;
 	border-top: 1px solid var(--line);
+	scroll-margin-top: 100px;
 	animation: album-detail-reveal 500ms ease both;
 }
 

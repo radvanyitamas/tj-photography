@@ -136,7 +136,7 @@ values (
 	'wedding-gallery',
 	'wedding-gallery',
 	true,
-	15728640,
+	512000,
 	array['image/jpeg', 'image/png', 'image/webp']
 )
 on conflict (id) do update

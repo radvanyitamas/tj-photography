@@ -32,7 +32,8 @@ managed through Supabase; the browser never receives a service-role key.
 
 1. In the Supabase SQL Editor, run [`supabase/schema.sql`](./supabase/schema.sql).
    It creates the RLS-protected tables/storage bucket and seeds the six current
-   demo albums with placeholder images.
+   demo albums with placeholder images. Re-run it after updates to apply the
+   500 KiB per-image Storage limit; existing album records are not overwritten.
 2. Create the admin user in **Authentication → Users** with an email and a new,
    strong password. Do not reuse a password shared in chat.
 3. Add that user's email to `public.gallery_admins` in the SQL Editor:

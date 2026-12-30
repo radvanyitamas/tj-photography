@@ -98,8 +98,8 @@ import "../../styles/admin.css";
 								multiple
 								required
 							/>
-							<p>JPG, PNG vagy WebP · legfeljebb 15 MB képenként</p>
-							<button class="admin-primary-button" type="submit">Képek feltöltése</button>
+							<p>JPG, PNG vagy WebP · az eredeti fájl legfeljebb 15 MB · tömörítve legfeljebb 500 KB/kép</p>
+							<button class="admin-primary-button" type="submit">Tömörítés és feltöltés</button>
 						</form>
 
 						<div class="admin-photo-list-heading">
@@ -113,6 +113,7 @@ import "../../styles/admin.css";
 		</main>
 
 		<script>
+			import { compressImage } from "../../lib/imageCompression";
 			import { GALLERY_BUCKET, supabase, type AlbumRow, type PhotoRow } from "../../lib/supabase";
 
 			const client = supabase;
@@ -136,7 +137,7 @@ import "../../styles/admin.css";
 			const photoList = document.querySelector<HTMLElement>("#admin-photo-list");
 			const photoCount = document.querySelector<HTMLElement>("#admin-photo-count");
 			const deleteAlbumButton = document.querySelector<HTMLButtonElement>("#admin-delete-album");
-			const maxFileSize = 15 * 1024 * 1024;
+			const maxOriginalFileSize = 15 * 1024 * 1024;
 			const allowedImageTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
 			let albums: AlbumRow[] = [];
 			let activeAlbum: AlbumRow | null = null;
@@ -549,7 +550,7 @@ import "../../styles/admin.css";
 						return;
 					}
 
-					const invalidFile = files.find((file) => !allowedImageTypes.has(file.type) || file.size > maxFileSize);
+					const invalidFile = files.find((file) => !allowedImageTypes.has(file.type) || file.size > maxOriginalFileSize);
 					if (invalidFile) {
 						showStatus(
 							dashboardStatus,
@@ -561,17 +562,20 @@ import "../../styles/admin.css";
 
 					submitButton.disabled = true;
 					let uploadedCount = 0;
+					let totalBytes = 0;
+					showStatus(dashboardStatus, `${files.length} kép tömörítése és feltöltése folyamatban…`);
 					void (async () => {
 						let uploadFailure: unknown;
 						const startingSortOrder = activePhotos.length;
 
 						for (const file of files) {
-							const safeFileName = file.name.replace(/[^\w.-]+/g, "_");
+							const compressedFile = await compressImage(file);
+							const safeFileName = compressedFile.name.replace(/[^\w.-]+/g, "_");
 							const storagePath = `${targetAlbum.id}/${crypto.randomUUID()}-${safeFileName}`;
 							try {
 								const { error } = await client.storage
 									.from(GALLERY_BUCKET)
-									.upload(storagePath, file, { contentType: file.type, upsert: false });
+									.upload(storagePath, compressedFile, { contentType: compressedFile.type, upsert: false });
 								if (error) throw error;
 							} catch (error) {
 								try {
@@ -610,6 +614,7 @@ import "../../styles/admin.css";
 							}
 
 							uploadedCount += 1;
+							totalBytes += compressedFile.size;
 						}
 
 						await loadPhotos(targetAlbum.id);
@@ -618,17 +623,20 @@ import "../../styles/admin.css";
 						if (uploadFailure) {
 							reportError(
 								dashboardStatus,
-								`${uploadedCount} kép feltöltve; a további feltöltés megszakadt:`,
+								`${uploadedCount} kép feltöltve (${(totalBytes / 1024).toFixed(0)} KB); a további feltöltés megszakadt:`,
 								uploadFailure,
 							);
 						} else {
-							showStatus(dashboardStatus, `${uploadedCount} kép sikeresen feltöltve.`);
+							showStatus(
+								dashboardStatus,
+								`${uploadedCount} kép sikeresen feltöltve, összesen ${(totalBytes / 1024).toFixed(0)} KB méretben.`,
+							);
 						}
 					})().catch((error: unknown) => {
 						fileInput.value = "";
 						reportError(
 							dashboardStatus,
-							`${uploadedCount} kép feltöltve; a további feltöltés nem sikerült:`,
+							`${uploadedCount} kép feltöltve (${(totalBytes / 1024).toFixed(0)} KB); a további feltöltés nem sikerült:`,
 							error,
 						);
 					}).finally(() => {
