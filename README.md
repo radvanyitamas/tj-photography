@@ -17,3 +17,10 @@ npm run preview
 ```
 
 The static production site is generated in `dist/`.
+
+## GitHub Pages
+
+The `main` branch is deployed automatically through GitHub Actions. Once Pages is
+enabled for the repository, the site is available at:
+
+https://radvanyitamas.github.io/tj-photography/
