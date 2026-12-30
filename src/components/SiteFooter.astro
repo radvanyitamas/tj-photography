@@ -1,0 +1,133 @@
+---
+import { translations } from "../i18n/translations";
+
+const socialLinks = [
+	{
+		labelHu: translations.hu.contact.facebook,
+		labelEn: translations.en.contact.facebook,
+		href: "https://www.facebook.com/tothjphotography",
+		mark: "f",
+	},
+	{
+		labelHu: translations.hu.contact.instagram,
+		labelEn: translations.en.contact.instagram,
+		href: "https://www.instagram.com/tothjphotography/",
+		mark: "◎",
+	},
+	{
+		labelHu: translations.hu.contact.tiktok,
+		labelEn: translations.en.contact.tiktok,
+		href: "https://www.tiktok.com/@tothj.photography",
+		mark: "♪",
+	},
+];
+---
+
+<footer class="site-footer" id="kapcsolat">
+	<div class="footer-main">
+		<div class="footer-intro">
+			<p
+				class="eyebrow"
+				data-hu={translations.hu.contact.eyebrow}
+				data-en={translations.en.contact.eyebrow}
+			>
+				{translations.hu.contact.eyebrow}
+			</p>
+			<h2
+				data-hu={translations.hu.contact.title}
+				data-en={translations.en.contact.title}
+			>
+				{translations.hu.contact.title}
+			</h2>
+			<p
+				class="contact-body"
+				data-hu={translations.hu.contact.body}
+				data-en={translations.en.contact.body}
+			>
+				{translations.hu.contact.body}
+			</p>
+			<div class="contact-methods">
+				<a class="footer-email" href={`mailto:${translations.hu.contact.email}`}>
+					{translations.hu.contact.email} <span aria-hidden="true">↗</span>
+				</a>
+				<a class="footer-phone" href="tel:+36703246584">
+					{translations.hu.contact.phone}
+				</a>
+			</div>
+		</div>
+		<div class="footer-details">
+			<a class="footer-brand" href="#top">TJ <span>PHOTOGRAPHY</span></a>
+			<p
+				data-hu={translations.hu.contact.socialDescription}
+				data-en={translations.en.contact.socialDescription}
+			>
+				{translations.hu.contact.socialDescription}
+			</p>
+			<p
+				class="social-heading"
+				data-hu={translations.hu.contact.socialTitle}
+				data-en={translations.en.contact.socialTitle}
+			>
+				{translations.hu.contact.socialTitle}
+			</p>
+			<nav
+				class="social-links"
+				aria-label="Közösségi oldalak"
+				data-label-hu="Közösségi oldalak"
+				data-label-en="Social media"
+			>
+				{socialLinks.map((social) => (
+					<a
+						href={social.href}
+						target="_blank"
+						rel="noreferrer"
+						aria-label={social.labelHu}
+						data-label-hu={social.labelHu}
+						data-label-en={social.labelEn}
+					>
+						<span class="social-mark" aria-hidden="true">{social.mark}</span>
+						<span data-hu={social.labelHu} data-en={social.labelEn}>
+							{social.labelHu}
+						</span>
+						<span class="social-arrow" aria-hidden="true">↗</span>
+					</a>
+				))}
+			</nav>
+			<nav class="footer-links" aria-label="Jogi és kapcsolati információk">
+				<details id="jogi-nyilatkozat">
+					<summary data-hu={translations.hu.footer.legal} data-en={translations.en.footer.legal}>
+						{translations.hu.footer.legal}
+					</summary>
+					<p data-hu={translations.hu.footer.legalBody} data-en={translations.en.footer.legalBody}>
+						{translations.hu.footer.legalBody}
+					</p>
+				</details>
+				<details id="impresszum">
+					<summary data-hu={translations.hu.footer.imprint} data-en={translations.en.footer.imprint}>
+						{translations.hu.footer.imprint}
+					</summary>
+					<p data-hu={translations.hu.footer.imprintBody} data-en={translations.en.footer.imprintBody}>
+						{translations.hu.footer.imprintBody}
+					</p>
+				</details>
+				<a href={`mailto:${translations.hu.contact.email}`} data-hu={translations.hu.footer.contactLink} data-en={translations.en.footer.contactLink}>
+					{translations.hu.footer.contactLink}
+				</a>
+			</nav>
+		</div>
+	</div>
+	<div class="footer-bottom">
+		<p data-hu={translations.hu.footer.copyright} data-en={translations.en.footer.copyright}>
+			{translations.hu.footer.copyright}
+		</p>
+		<p class="credit">
+			<span data-hu={translations.hu.footer.creditBefore} data-en={translations.en.footer.creditBefore}>
+				{translations.hu.footer.creditBefore}
+			</span>
+			<a href="https://radvanyitamas.hu" target="_blank" rel="noreferrer">Radványi Tamás</a>
+			<span data-hu={translations.hu.footer.creditAfter} data-en={translations.en.footer.creditAfter}>
+				{translations.hu.footer.creditAfter}
+			</span>
+		</p>
+	</div>
+</footer>

@@ -1,0 +1,63 @@
+---
+import { translations } from "../i18n/translations";
+---
+
+<section class="about-section section-shell" id="rolam" aria-labelledby="about-title">
+	<div class="about-image-wrap">
+		<img
+			src="/images/janos-photographer.jpg"
+			alt={translations.hu.about.portraitAlt}
+			data-alt-hu={translations.hu.about.portraitAlt}
+			data-alt-en={translations.en.about.portraitAlt}
+			loading="lazy"
+			tabindex="0"
+		/>
+		<span
+			class="about-image-label"
+			data-hu={translations.hu.about.portraitLabel}
+			data-en={translations.en.about.portraitLabel}
+		>
+			{translations.hu.about.portraitLabel}
+		</span>
+	</div>
+	<div class="about-copy">
+		<p
+			class="eyebrow"
+			data-hu={translations.hu.about.eyebrow}
+			data-en={translations.en.about.eyebrow}
+		>
+			{translations.hu.about.eyebrow}
+		</p>
+		<h2
+			id="about-title"
+			data-hu={translations.hu.about.title}
+			data-en={translations.en.about.title}
+		>
+			{translations.hu.about.title}
+		</h2>
+		<p
+			class="about-lead"
+			data-hu={translations.hu.about.lead}
+			data-en={translations.en.about.lead}
+		>
+			{translations.hu.about.lead}
+		</p>
+		<p
+			class="about-body"
+			data-hu={translations.hu.about.body}
+			data-en={translations.en.about.body}
+		>
+			{translations.hu.about.body}
+		</p>
+		<a class="text-link" href="#kapcsolat">
+			<span
+				data-hu={translations.hu.about.cta}
+				data-en={translations.en.about.cta}
+			>
+				{translations.hu.about.cta}
+			</span>
+			<span aria-hidden="true">↘</span>
+		</a>
+		<div class="about-signature" aria-hidden="true">János</div>
+	</div>
+</section>

@@ -1,0 +1,135 @@
+---
+const photographs = [
+	{
+		image: "photo-1532712938310-34cb3982ef74",
+		alt: "A menyasszony és a vőlegény egymásra néz",
+		titleHu: "A kezdet",
+		titleEn: "The beginning",
+		locationHu: "Tihany · 2025",
+		locationEn: "Tihany · 2025",
+		className: "gallery-card gallery-card-tall",
+	},
+	{
+		image: "photo-1511285560929-80b456fea0bc",
+		alt: "Esküvői pár táncol az ünneplő vendégek között",
+		titleHu: "Együtt",
+		titleEn: "Together",
+		locationHu: "Budapest · 2025",
+		locationEn: "Budapest · 2025",
+		className: "gallery-card",
+	},
+	{
+		image: "photo-1529636798458-92182e662485",
+		alt: "A menyasszony és a vőlegény egy meghitt pillanata",
+		titleHu: "Csendes pillanat",
+		titleEn: "A quiet moment",
+		locationHu: "Szentendre · 2024",
+		locationEn: "Szentendre · 2024",
+		className: "gallery-card gallery-card-wide",
+	},
+	{
+		image: "photo-1519225421980-715cb0215aed",
+		alt: "Esküvői szertartás virágokkal díszített helyszínen",
+		titleHu: "Az ígéret",
+		titleEn: "The promise",
+		locationHu: "Balaton-felvidék · 2024",
+		locationEn: "Balaton Highlands · 2024",
+		className: "gallery-card",
+	},
+	{
+		image: "photo-1520857014576-2c4f4c972b57",
+		alt: "Esküvői pár romantikus portréja a szabadban",
+		titleHu: "Aranyóra",
+		titleEn: "Golden hour",
+		locationHu: "Eger · 2024",
+		locationEn: "Eger · 2024",
+		className: "gallery-card gallery-card-tall",
+	},
+	{
+		image: "photo-1519741497674-611481863552",
+		alt: "Esküvői pillanat egy bensőséges szertartáson",
+		titleHu: "A nagy nap",
+		titleEn: "The big day",
+		locationHu: "Budapest · 2023",
+		locationEn: "Budapest · 2023",
+		className: "gallery-card",
+	},
+];
+---
+
+<section class="gallery-section section-shell" id="galeria" aria-labelledby="gallery-title">
+	<div class="section-heading">
+		<div>
+			<p class="eyebrow" data-hu="VÁLOGATÁS A MUNKÁIMBÓL" data-en="A SELECTION OF MY WORK">VÁLOGATÁS A MUNKÁIMBÓL</p>
+			<h2 id="gallery-title" data-hu="Történetek képekben" data-en="Stories in photographs">Történetek képekben</h2>
+		</div>
+		<p class="section-intro" data-hu="Nincs két egyforma nap. Nincs két egyforma történet." data-en="No two days are alike. No two stories are the same.">
+			Nincs két egyforma nap. Nincs két egyforma történet.
+		</p>
+	</div>
+
+	<div class="gallery-grid" id="eskuvok">
+		{photographs.map((photograph, index) => (
+			<figure class={photograph.className}>
+				<img
+					src={`https://images.unsplash.com/${photograph.image}?auto=format&fit=crop&w=1100&q=80`}
+					alt={photograph.alt}
+					loading="lazy"
+				/>
+				<button
+					class="gallery-open"
+					type="button"
+					data-gallery-index={index}
+					data-full-src={`https://images.unsplash.com/${photograph.image}?auto=format&fit=crop&w=2400&q=90`}
+					data-label-hu={`Nagyítás: ${photograph.titleHu}`}
+					data-label-en={`View photo: ${photograph.titleEn}`}
+					data-alt={photograph.alt}
+					aria-label={`Nagyítás: ${photograph.titleHu}`}
+				></button>
+				<figcaption>
+					<span class="gallery-number">0{index + 1}</span>
+					<span class="gallery-caption">
+						<strong data-hu={photograph.titleHu} data-en={photograph.titleEn}>{photograph.titleHu}</strong>
+						<small data-hu={photograph.locationHu} data-en={photograph.locationEn}>{photograph.locationHu}</small>
+					</span>
+					<span class="gallery-arrow" aria-hidden="true">↗</span>
+				</figcaption>
+			</figure>
+		))}
+	</div>
+
+	<dialog class="lightbox" aria-label="Képnézegető" data-label-hu="Képnézegető" data-label-en="Photo viewer">
+		<div class="lightbox-frame">
+			<div class="lightbox-top">
+				<p class="lightbox-brand">TJ <span>PHOTOGRAPHY</span></p>
+				<div class="lightbox-actions">
+					<p class="lightbox-counter" aria-live="polite"></p>
+					<button class="lightbox-fullscreen" type="button" aria-label="Teljes képernyő" data-label-hu="Teljes képernyő" data-label-en="Enter fullscreen">
+						<span aria-hidden="true">⛶</span>
+						<span class="fullscreen-label" data-hu="TELJES KÉPERNYŐ" data-en="FULL SCREEN">TELJES KÉPERNYŐ</span>
+					</button>
+					<button class="lightbox-close" type="button" aria-label="Bezárás" data-label-hu="Bezárás" data-label-en="Close">×</button>
+				</div>
+			</div>
+
+			<div class="lightbox-stage">
+				<button class="lightbox-arrow lightbox-prev" type="button" aria-label="Előző kép" data-label-hu="Előző kép" data-label-en="Previous photo">
+					<span aria-hidden="true">←</span>
+				</button>
+				<figure class="lightbox-photo">
+					<img class="lightbox-image" src="" alt="" />
+					<figcaption class="lightbox-caption">
+						<strong></strong>
+						<span></span>
+					</figcaption>
+				</figure>
+				<button class="lightbox-arrow lightbox-next" type="button" aria-label="Következő kép" data-label-hu="Következő kép" data-label-en="Next photo">
+					<span aria-hidden="true">→</span>
+				</button>
+			</div>
+			<p class="lightbox-hint" data-hu="A nyilakkal is lapozhatsz · ESC a bezáráshoz" data-en="Use the arrows to browse · ESC to close">
+				A nyilakkal is lapozhatsz · ESC a bezáráshoz
+			</p>
+		</div>
+	</dialog>
+</section>
