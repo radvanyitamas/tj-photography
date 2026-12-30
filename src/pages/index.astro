@@ -69,6 +69,9 @@ import "../styles/global.css";
 			const siteNav = document.querySelector<HTMLElement>(".site-nav");
 			const languageGroup = document.querySelector<HTMLElement>(".language-switch");
 			const footerNav = document.querySelector<HTMLElement>(".footer-links");
+			const portraitToggle = document.querySelector<HTMLButtonElement>(".portrait-color-toggle");
+			const portraitWrap = portraitToggle?.closest<HTMLElement>(".about-image-wrap");
+			const portraitToggleLabel = portraitToggle?.querySelector<HTMLElement>(".portrait-color-toggle-label");
 			const galleryItems = Array.from(document.querySelectorAll<HTMLButtonElement>(".gallery-open"));
 			const galleryDialog = document.querySelector<HTMLDialogElement>(".lightbox");
 			const lightboxFrame = document.querySelector<HTMLElement>(".lightbox-frame");
@@ -118,6 +121,22 @@ import "../styles/global.css";
 				}
 			};
 
+			const updatePortraitToggle = () => {
+				if (!portraitToggle || !portraitWrap || !portraitToggleLabel) return;
+
+				const isColor = portraitToggle.getAttribute("aria-pressed") === "true";
+				const language = document.documentElement.lang === "en" ? "en" : "hu";
+				const mode = isColor ? "monochrome" : "color";
+				const languageSuffix = language === "hu" ? "Hu" : "En";
+				const label = portraitToggle.dataset[`${mode}${languageSuffix}`];
+				const toggleLabel = portraitToggle.dataset[`toggleLabel${languageSuffix}`];
+				if (!label || !toggleLabel) throw new Error("A portrait color-mode label is missing.");
+
+				portraitWrap.classList.toggle("is-color", isColor);
+				portraitToggle.setAttribute("aria-label", toggleLabel);
+				portraitToggleLabel.textContent = label;
+			};
+
 			languageButtons.forEach((button) => {
 				button.addEventListener("click", () => {
 					const language = button.dataset.setLanguage;
@@ -136,6 +155,7 @@ import "../styles/global.css";
 						const alt = image.dataset[language === "hu" ? "altHu" : "altEn"];
 						if (alt) image.alt = alt;
 					});
+					updatePortraitToggle();
 					languageButtons.forEach((languageButton) => {
 						const isActive = languageButton === button;
 						languageButton.classList.toggle("is-active", isActive);
@@ -165,6 +185,12 @@ import "../styles/global.css";
 						? language === "hu" ? "Menü bezárása" : "Close menu"
 						: language === "hu" ? "Menü megnyitása" : "Open menu",
 				);
+			});
+
+			portraitToggle?.addEventListener("click", () => {
+				const isColor = portraitToggle.getAttribute("aria-pressed") === "true";
+				portraitToggle.setAttribute("aria-pressed", String(!isColor));
+				updatePortraitToggle();
 			});
 
 			galleryItems.forEach((trigger, index) => {

@@ -12,6 +12,23 @@ import { translations } from "../i18n/translations";
 			loading="lazy"
 			tabindex="0"
 		/>
+		<button
+			class="portrait-color-toggle"
+			type="button"
+			aria-label={translations.hu.about.colorToggleLabel}
+			aria-pressed="false"
+			data-toggle-label-hu={translations.hu.about.colorToggleLabel}
+			data-toggle-label-en={translations.en.about.colorToggleLabel}
+			data-color-hu={translations.hu.about.colorMode}
+			data-color-en={translations.en.about.colorMode}
+			data-monochrome-hu={translations.hu.about.monochromeMode}
+			data-monochrome-en={translations.en.about.monochromeMode}
+		>
+			<span class="portrait-color-dot" aria-hidden="true"></span>
+			<span class="portrait-color-toggle-label" data-hu={translations.hu.about.colorMode} data-en={translations.en.about.colorMode}>
+				{translations.hu.about.colorMode}
+			</span>
+		</button>
 		<span
 			class="about-image-label"
 			data-hu={translations.hu.about.portraitLabel}

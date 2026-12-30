@@ -7,6 +7,9 @@ export const translations = {
 			body: "2019-ben kezdtem fotózni, először a családomat és a barátaimat örökítettem meg. A kétéves fotós képzés és az azóta is tartó tanulás formálta a szemléletemet. Ma esküvőket, jegyespárokat és családokat fényképezek országszerte; a portrékban az emberi kapcsolatok és az őszinte pillanatok érdekelnek.",
 			portraitAlt: "Tóth János ülve, fényképezőgéppel a kezében.",
 			portraitLabel: "TÓTH JÁNOS · FOTOGRÁFUS",
+			colorMode: "SZÍNES NÉZET",
+			monochromeMode: "FEKETE-FEHÉR NÉZET",
+			colorToggleLabel: "Portré színmód",
 			cta: "Beszéljünk a tervekről",
 		},
 		contact: {
@@ -41,6 +44,9 @@ export const translations = {
 			body: "I started taking photographs in 2019, first capturing family and friends. A two-year photography program and a continuing curiosity have shaped how I work. Today I photograph weddings, engagements, and families across Hungary, drawn to honest portraits and the connections between people.",
 			portraitAlt: "János Tóth seated with a camera in his hands.",
 			portraitLabel: "JÁNOS TÓTH · PHOTOGRAPHER",
+			colorMode: "COLOR VIEW",
+			monochromeMode: "BLACK & WHITE",
+			colorToggleLabel: "Portrait color mode",
 			cta: "Tell me about your plans",
 		},
 		contact: {
