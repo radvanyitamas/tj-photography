@@ -72,7 +72,9 @@ import "../styles/global.css";
 			const portraitToggle = document.querySelector<HTMLButtonElement>(".portrait-color-toggle");
 			const portraitWrap = portraitToggle?.closest<HTMLElement>(".about-image-wrap");
 			const portraitToggleLabel = portraitToggle?.querySelector<HTMLElement>(".portrait-color-toggle-label");
-			const galleryItems = Array.from(document.querySelectorAll<HTMLButtonElement>(".gallery-open"));
+			const albumButtons = Array.from(document.querySelectorAll<HTMLButtonElement>(".album-select"));
+			const albumDetails = Array.from(document.querySelectorAll<HTMLElement>(".album-detail"));
+			const allGalleryItems = Array.from(document.querySelectorAll<HTMLButtonElement>(".gallery-open"));
 			const galleryDialog = document.querySelector<HTMLDialogElement>(".lightbox");
 			const lightboxFrame = document.querySelector<HTMLElement>(".lightbox-frame");
 			const lightboxImage = document.querySelector<HTMLImageElement>(".lightbox-image");
@@ -81,14 +83,16 @@ import "../styles/global.css";
 			const lightboxLocation = document.querySelector<HTMLElement>(".lightbox-caption span");
 			const fullscreenButton = document.querySelector<HTMLButtonElement>(".lightbox-fullscreen");
 			let currentGalleryIndex = 0;
+			let activeGalleryItems: HTMLButtonElement[] = [];
 
 			if (!galleryDialog || !lightboxFrame || !lightboxImage || !lightboxCounter || !lightboxTitle || !lightboxLocation || !fullscreenButton) {
 				throw new Error("The photo viewer markup is incomplete.");
 			}
 
 			const renderLightboxImage = () => {
-				const trigger = galleryItems[currentGalleryIndex];
+				const trigger = activeGalleryItems[currentGalleryIndex];
 				const card = trigger?.closest(".gallery-card");
+				const sourceImage = card?.querySelector("img");
 				const source = trigger?.dataset.fullSrc;
 				const title = card?.querySelector(".gallery-caption strong")?.textContent;
 				const location = card?.querySelector(".gallery-caption small")?.textContent;
@@ -98,10 +102,10 @@ import "../styles/global.css";
 				}
 
 				lightboxImage.src = source;
-				lightboxImage.alt = trigger.dataset.alt ?? "";
+				lightboxImage.alt = sourceImage?.alt ?? trigger.dataset.alt ?? "";
 				lightboxTitle.textContent = title;
 				lightboxLocation.textContent = location;
-				lightboxCounter.textContent = `${String(currentGalleryIndex + 1).padStart(2, "0")} / ${String(galleryItems.length).padStart(2, "0")}`;
+				lightboxCounter.textContent = `${String(currentGalleryIndex + 1).padStart(2, "0")} / ${String(activeGalleryItems.length).padStart(2, "0")}`;
 			};
 
 			const updateFullscreenButton = () => {
@@ -193,21 +197,44 @@ import "../styles/global.css";
 				updatePortraitToggle();
 			});
 
-			galleryItems.forEach((trigger, index) => {
+			albumButtons.forEach((button) => {
+				button.addEventListener("click", () => {
+					const panelId = button.getAttribute("aria-controls");
+					const selectedPanel = panelId ? document.getElementById(panelId) : null;
+					if (!(selectedPanel instanceof HTMLElement) || !albumDetails.includes(selectedPanel)) {
+						throw new Error("The selected wedding album is missing its photo gallery.");
+					}
+
+					albumDetails.forEach((panel) => {
+						panel.hidden = panel !== selectedPanel;
+					});
+					albumButtons.forEach((albumButton) => {
+						albumButton.setAttribute("aria-pressed", String(albumButton === button));
+					});
+					activeGalleryItems = Array.from(selectedPanel.querySelectorAll<HTMLButtonElement>(".gallery-open"));
+					if (activeGalleryItems.length === 0) {
+						throw new Error("The selected wedding album has no photos.");
+					}
+				});
+			});
+
+			allGalleryItems.forEach((trigger) => {
 				trigger.addEventListener("click", () => {
-						currentGalleryIndex = index;
-						renderLightboxImage();
-						galleryDialog.showModal();
+					const index = activeGalleryItems.indexOf(trigger);
+					if (index === -1) throw new Error("A photo was opened outside the selected wedding album.");
+					currentGalleryIndex = index;
+					renderLightboxImage();
+					galleryDialog.showModal();
 				});
 			});
 
 			document.querySelector(".lightbox-close")?.addEventListener("click", () => galleryDialog.close());
 			document.querySelector(".lightbox-prev")?.addEventListener("click", () => {
-				currentGalleryIndex = (currentGalleryIndex - 1 + galleryItems.length) % galleryItems.length;
+				currentGalleryIndex = (currentGalleryIndex - 1 + activeGalleryItems.length) % activeGalleryItems.length;
 				renderLightboxImage();
 			});
 			document.querySelector(".lightbox-next")?.addEventListener("click", () => {
-				currentGalleryIndex = (currentGalleryIndex + 1) % galleryItems.length;
+				currentGalleryIndex = (currentGalleryIndex + 1) % activeGalleryItems.length;
 				renderLightboxImage();
 			});
 			fullscreenButton.addEventListener("click", async () => {
