@@ -1,4 +1,10 @@
 ---
+/**
+ * A kezdőlap előre megadott esküvői albumait és képeit jeleníti meg.
+ * Összeállítja az albumválasztót, az albumok fotórácsait és a lightbox HTML-vázát;
+ * a dinamikusan betöltött nyilvános albumokat a kezdőlap szkriptje kezeli.
+ */
+/** Egy fotó adatait állítja össze magyar és angol címmel, leíró szöveggel és opcionális helyszínnel. */
 const createPhoto = (
 	image: string,
 	titleHu: string,
@@ -9,6 +15,7 @@ const createPhoto = (
 	locationEn?: string,
 ) => ({ image, titleHu, titleEn, altHu, altEn, locationHu, locationEn });
 
+/** Egy album adatait állítja össze, és az album helyszínét rendeli azokhoz a képekhez, amelyeknek nincs saját helyszínük. */
 const createAlbum = (
 	id: string,
 	titleHu: string,
@@ -23,6 +30,7 @@ const createAlbum = (
 		titleEn,
 		locationHu,
 		locationEn,
+		// A képek saját helyszínét meghagyja, egyébként az album helyszínét örökíti rájuk.
 		photos: photos.map((photo) => ({
 			...photo,
 			locationHu: photo.locationHu ?? locationHu,
@@ -63,6 +71,7 @@ const albums = [
 	]),
 ];
 
+/** A megadott Unsplash-képhez méret- és minőségparaméterekkel ellátott URL-t készít. */
 const imageUrl = (image: string, width: number, quality: number) =>
 	`https://images.unsplash.com/${image}?auto=format&fit=crop&w=${width}&q=${quality}`;
 ---
@@ -90,6 +99,7 @@ const imageUrl = (image: string, width: number, quality: number) =>
 		data-label-hu="Esküvői albumok"
 		data-label-en="Wedding albums"
 	>
+		{/* Az albumok adataiból létrehozza az albumválasztó kártyáit. */}
 		{albums.map((album, index) => (
 			<button
 				class="album-select"
@@ -135,6 +145,7 @@ const imageUrl = (image: string, width: number, quality: number) =>
 	></p>
 
 	<div class="album-panels">
+		{/* Minden albumhoz külön, kezdetben rejtett részletes panelt készít. */}
 		{albums.map((album) => (
 		<section
 			class="album-detail"
@@ -157,6 +168,7 @@ const imageUrl = (image: string, width: number, quality: number) =>
 			</div>
 
 			<div class={`gallery-grid album-photo-grid album-photo-count-${album.photos.length}`}>
+				{/* Az album fotóiból képkártyákat és lightbox-indító gombokat állít elő. */}
 				{album.photos.map((photograph, index) => (
 					<figure class="gallery-card">
 						<img

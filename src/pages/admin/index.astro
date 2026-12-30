@@ -1,4 +1,9 @@
 ---
+/**
+ * A galéria adminisztrációs oldalát és teljes kezelőfelületét jeleníti meg.
+ * Tartalmazza a bejelentkezést, album- és fotókezelő űrlapokat,
+ * a globális és admin stílusok betöltését, valamint a Supabase-műveleteket kezelő szkriptet.
+ */
 import "../../styles/global.css";
 import "../../styles/admin.css";
 ---
@@ -155,30 +160,36 @@ import "../../styles/admin.css";
 				throw new Error("The admin page markup is incomplete.");
 			}
 
+			/** Az ismeretlen típusú hibát felhasználható szöveggé alakítja. */
 			const errorMessage = (error: unknown) =>
 				error instanceof Error ? error.message : String(error);
 
+			/** Kiír egy állapotüzenetet, és beállítja, hogy sikeres vagy hibás állapotot jelezzen. */
 			const showStatus = (element: HTMLElement, message: string, isError = false) => {
 				element.textContent = message;
 				element.dataset.state = isError ? "error" : "success";
 			};
 
+			/** Naplózza a műveleti hibát, majd a megadott felületi elemen is megjeleníti. */
 			const reportError = (element: HTMLElement, context: string, error: unknown) => {
 				console.error(context, error);
 				showStatus(element, `${context} ${errorMessage(error)}`, true);
 			};
 
+			/** Kiolvassa az űrlap megadott mezőjét, és igény szerint eltávolítja a szélső szóközöket. */
 			const getInput = (form: HTMLFormElement, name: string, trim = true) => {
 				const value = new FormData(form).get(name);
 				if (typeof value !== "string") return "";
 				return trim ? value.trim() : value;
 			};
 
+			/** A kiválasztott képek mindegyikéhez kötelező címmezőt hoz létre a feltöltés előtt. */
 			const renderUploadTitleFields = () => {
 				const files = Array.from(fileInput.files ?? []);
 				uploadTitleList.replaceChildren();
 				uploadTitleList.hidden = files.length === 0;
 
+				// Az egyes fájlnevekhez külön, kötelező címet kérő mezőt rendel.
 				files.forEach((file, index) => {
 					const item = document.createElement("div");
 					item.className = "admin-upload-title-item";
@@ -200,11 +211,13 @@ import "../../styles/admin.css";
 				});
 			};
 
+			/** Kiüríti a fájlválasztót, és eltávolítja a hozzá tartozó címmezőket. */
 			const resetPhotoUpload = () => {
 				fileInput.value = "";
 				renderUploadTitleFields();
 			};
 
+			/** Lekéri egy album fotóit, és frissíti a nézetet, ha az album továbbra is aktív. */
 			const loadPhotos = async (albumId: string) => {
 				if (!client) throw new Error("Supabase is not configured.");
 
@@ -223,6 +236,7 @@ import "../../styles/admin.css";
 				return data;
 			};
 
+			/** Elmenti egy fotó új címét, majd frissíti az aktív album adatait és visszajelzést ad. */
 			const savePhotoTitle = async (photo: PhotoRow, title: string) => {
 				if (!client || !activeAlbum) throw new Error("Nincs kiválasztott album.");
 				const targetAlbum = activeAlbum;
@@ -241,6 +255,7 @@ import "../../styles/admin.css";
 				showStatus(dashboardStatus, "A kép címe elmentve.");
 			};
 
+			/** Kirajzolja az aktív album fotóit, a címük szerkesztésére és törlésére szolgáló vezérlőkkel. */
 			const renderPhotos = () => {
 				if (!client || !photoList || !photoCount) return;
 
@@ -255,6 +270,7 @@ import "../../styles/admin.css";
 					return;
 				}
 
+				// Minden fotóhoz képet, címmentő űrlapot és törlőgombot készít.
 				activePhotos.forEach((photo) => {
 					const item = document.createElement("article");
 					item.className = "admin-photo-item";
@@ -287,6 +303,7 @@ import "../../styles/admin.css";
 					saveTitleButton.type = "submit";
 					saveTitleButton.textContent = "Cím mentése";
 					titleForm.append(titleLabel, titleInput, saveTitleButton);
+					// A cím mentése előtt ellenőrzi a mezőt, majd jelzi a mentés eredményét.
 					titleForm.addEventListener("submit", (event) => {
 						event.preventDefault();
 						const updatedTitle = titleInput.value.trim();
@@ -311,6 +328,7 @@ import "../../styles/admin.css";
 					removeButton.className = "admin-danger-button";
 					removeButton.type = "button";
 					removeButton.textContent = "Kép törlése";
+					// Megerősített törlést indít, és hiba esetén az admin állapotsorban jelez.
 					removeButton.addEventListener("click", () => {
 						void deletePhoto(photo).catch((error: unknown) =>
 							reportError(dashboardStatus, "A kép törlése nem sikerült.", error),
@@ -322,6 +340,7 @@ import "../../styles/admin.css";
 				});
 			};
 
+			/** Lekéri az albumokat és fotószámaikat, majd újrarajzolja a választható albumok listáját. */
 			const refreshAlbums = async () => {
 				if (!client || !albumList) throw new Error("Supabase is not configured.");
 
@@ -341,6 +360,7 @@ import "../../styles/admin.css";
 
 				albums = albumRows;
 				const photoCounts = new Map<string, number>();
+				// Összeszámolja, hogy az egyes albumokhoz hány fotó tartozik.
 				photoRows.forEach((photo) => {
 					photoCounts.set(photo.album_id, (photoCounts.get(photo.album_id) ?? 0) + 1);
 				});
@@ -353,6 +373,7 @@ import "../../styles/admin.css";
 					albumList.append(emptyMessage);
 				}
 
+				// Létrehozza az albumgombokat, és hozzájuk rendeli az album kiválasztását.
 				albums.forEach((album) => {
 					const button = document.createElement("button");
 					button.className = "admin-album-button";
@@ -364,6 +385,7 @@ import "../../styles/admin.css";
 					const count = document.createElement("small");
 					count.textContent = `${photoCounts.get(album.id) ?? 0} kép`;
 					button.append(title, count);
+					// Kattintásra betölti és szerkesztésre megnyitja a kiválasztott albumot.
 					button.addEventListener("click", () => {
 						void selectAlbum(album).catch((error: unknown) =>
 							reportError(dashboardStatus, "Az album betöltése nem sikerült.", error),
@@ -373,6 +395,7 @@ import "../../styles/admin.css";
 				});
 			};
 
+			/** Aktiválja a kiválasztott album szerkesztőjét, majd betölti a fotóit és frissíti a listát. */
 			const selectAlbum = async (album: AlbumRow) => {
 				activeAlbum = album;
 				editor.hidden = false;
@@ -383,6 +406,7 @@ import "../../styles/admin.css";
 				await refreshAlbums();
 			};
 
+			/** Megerősítés után törli a fotó adatbázissorát és tárhelyfájlját, majd frissíti az albumot. */
 			const deletePhoto = async (photo: PhotoRow) => {
 				if (!client || !activeAlbum) throw new Error("Nincs kiválasztott album.");
 				const targetAlbum = activeAlbum;
@@ -427,6 +451,7 @@ import "../../styles/admin.css";
 				showStatus(dashboardStatus, "A kép törölve.");
 			};
 
+			/** Ellenőrzi a bejelentkezett felhasználót és admin jogosultságát, majd megnyitja a kezelőfelületet. */
 			const showDashboard = async () => {
 				if (!client) return;
 
@@ -467,8 +492,10 @@ import "../../styles/admin.css";
 				configMessage.hidden = false;
 				loginPanel.hidden = true;
 			} else {
+				// Új fájlválasztáskor létrehozza az adott képekhez tartozó címmezőket.
 				fileInput.addEventListener("change", renderUploadTitleFields);
 
+				// Bejelentkezteti az adminisztrátort, ellenőrzi a jogosultságát, és kezeli a hibát/gombállapotot.
 				loginForm.addEventListener("submit", (event) => {
 					event.preventDefault();
 					const submitButton = loginForm.querySelector<HTMLButtonElement>('button[type="submit"]');
@@ -489,6 +516,7 @@ import "../../styles/admin.css";
 					});
 				});
 
+				// Kijelentkeztet, visszaállítja a kezelőfelületet, és hibánál megőrzi a visszajelzést.
 				logoutButton.addEventListener("click", () => {
 					logoutButton.disabled = true;
 					void client.auth.signOut().then(({ error }) => {
@@ -507,12 +535,14 @@ import "../../styles/admin.css";
 					});
 				});
 
+				// Új albumot hoz létre, frissíti a listát, majd megnyitja az új album szerkesztőjét.
 				createAlbumForm.addEventListener("submit", (event) => {
 					event.preventDefault();
 					const submitButton = createAlbumForm.querySelector<HTMLButtonElement>('button[type="submit"]');
 					if (!submitButton) throw new Error("The create-album button is missing.");
 
 					submitButton.disabled = true;
+					// Az adatbázisműveleteket egy aszinkron folyamatban végzi, hogy hibájuk kezelhető legyen.
 					void (async () => {
 						const { data, error } = await client.from("albums").insert({
 							title: getInput(createAlbumForm, "title"),
@@ -532,6 +562,7 @@ import "../../styles/admin.css";
 					});
 				});
 
+				// Elmenti az aktív album megnevezését és helyszínét, majd frissíti a szerkesztőt és az albumlistát.
 				editAlbumForm.addEventListener("submit", (event) => {
 					event.preventDefault();
 					if (!activeAlbum) return;
@@ -540,6 +571,7 @@ import "../../styles/admin.css";
 					if (!submitButton) throw new Error("The save-album button is missing.");
 
 					submitButton.disabled = true;
+					// Az album frissítését és a kapcsolódó felületi állapotot egyben kezeli.
 					void (async () => {
 						const { data, error } = await client.from("albums").update({
 							title: getInput(editAlbumForm, "title"),
@@ -564,11 +596,13 @@ import "../../styles/admin.css";
 					});
 				});
 
+				// Megerősítés után törli a kiválasztott albumot, frissíti a listát, és eltávolítja a tárhelyfájlokat.
 				deleteAlbumButton.addEventListener("click", () => {
 					if (!activeAlbum || !window.confirm(`Biztosan törlöd a(z) „${activeAlbum.title}” albumot és minden képét?`)) return;
 					const targetAlbum = activeAlbum;
 					deleteAlbumButton.disabled = true;
 
+					// Elvégzi az adatbázis- és tárhelyműveleteket, majd összegyűjti a részleges hibákat.
 					void (async () => {
 						const paths = activePhotos
 							.map((photo) => photo.storage_path)
@@ -622,6 +656,7 @@ import "../../styles/admin.css";
 					});
 				});
 
+				// Ellenőrzi a kiválasztott fájlokat és címeket, majd feltölti a tömörített képeket az aktív albumba.
 				uploadForm.addEventListener("submit", (event) => {
 					event.preventDefault();
 					if (!activeAlbum) return;
@@ -656,6 +691,7 @@ import "../../styles/admin.css";
 					let uploadedCount = 0;
 					let totalBytes = 0;
 					showStatus(dashboardStatus, `${files.length} kép tömörítése és feltöltése folyamatban…`);
+					// Sorban tömöríti, tárhelyre menti és adatbázisba rögzíti a képeket; hiba esetén takarít.
 					void (async () => {
 						let uploadFailure: unknown;
 						const startingSortOrder = activePhotos.length;
@@ -736,6 +772,7 @@ import "../../styles/admin.css";
 					});
 				});
 
+				// Visszatéréskor ellenőrzi a korábban elmentett munkamenetet, és szükség esetén újra megnyitja az adminfelületet.
 				void client.auth.getSession().then(({ data, error }) => {
 					if (error) throw error;
 					if (data.session) return showDashboard();

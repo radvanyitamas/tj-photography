@@ -1,8 +1,16 @@
+/**
+ * Böngészőoldali képtömörítő segédmodul.
+ * A feltöltés előtt legfeljebb 2400 képpontos JPEG-et készít,
+ * és a méretet a megadott fájlméretkorlát alatt tartja.
+ */
 export const MAX_COMPRESSED_IMAGE_SIZE = 500 * 1024;
 
+// Az átméretezett kép hosszabbik oldala ennél nem lehet nagyobb.
 const MAX_IMAGE_DIMENSION = 2400;
+// A tömörítés minőségi próbái csökkenő sorrendben futnak.
 const JPEG_QUALITIES = [0.82, 0.72, 0.62, 0.52];
 
+/** A képet dekódolja, majd több méret- és minőségbeállítással tömörített JPEG-et készít belőle. */
 export const compressImage = async (file: File): Promise<File> => {
 	const bitmap = await createImageBitmap(file);
 	try {
@@ -22,6 +30,7 @@ export const compressImage = async (file: File): Promise<File> => {
 
 			for (const quality of JPEG_QUALITIES) {
 				const compressedBlob = await new Promise<Blob>((resolve, reject) => {
+					// A vászon JPEG-ként kódolt eredményét továbbadja, vagy hibát jelez, ha a kódolás sikertelen.
 					canvas.toBlob((blob) => {
 						if (blob) resolve(blob);
 						else reject(new Error("A kép tömörítése nem sikerült."));

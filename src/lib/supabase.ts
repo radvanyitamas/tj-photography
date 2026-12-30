@@ -1,3 +1,8 @@
+/**
+ * A Supabase-galéria adatmodelljét és kliensét biztosítja.
+ * Típusokat ad az albumokhoz és fotókhoz, kezeli a környezeti változókból
+ * létrehozott klienst, valamint lekéri és albumok szerint csoportosítja a nyilvános képeket.
+ */
 import { createClient } from "@supabase/supabase-js";
 
 export const GALLERY_BUCKET = "wedding-gallery";
@@ -82,6 +87,7 @@ export const supabase = supabaseUrl && supabaseAnonKey
 export type PublicGalleryPhoto = PhotoRow & { publicUrl: string };
 export type PublicGalleryAlbum = AlbumRow & { photos: PublicGalleryPhoto[] };
 
+/** Lekéri az albumokat és fotókat, albumonként csoportosítja a képeket, majd feloldja a nyilvános kép-URL-eket. */
 export const fetchPublicGallery = async (): Promise<PublicGalleryAlbum[]> => {
 	if (!supabase) throw new Error("Supabase is not configured.");
 
@@ -103,8 +109,10 @@ export const fetchPublicGallery = async (): Promise<PublicGalleryAlbum[]> => {
 	if (photosError) throw photosError;
 	if (!photos) throw new Error("Supabase returned no photo data.");
 
+	// Az albumokat a hozzájuk tartozó fotókkal egészíti ki, a fotók publikus URL-jét is meghatározva.
 	return albums.map((album) => ({
 		...album,
+		// Csak az aktuális albumhoz tartozó fotókat választja ki, majd publikus URL-lel egészíti ki őket.
 		photos: photos
 			.filter((photo) => photo.album_id === album.id)
 			.map((photo) => {

@@ -1,3 +1,8 @@
+/**
+ * A weboldal magyar és angol felületi szövegeinek központi gyűjteménye.
+ * A kezdőlap és az Astro-komponensek ebből veszik át a bemutatkozás,
+ * kapcsolati adatok, lábléc és hozzáférhetőségi címkék szövegeit.
+ */
 export const translations = {
 	hu: {
 		about: {

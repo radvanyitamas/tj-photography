@@ -1,6 +1,12 @@
 ---
+/**
+ * Az oldal kapcsolati és láblécszekcióját állítja össze.
+ * Megjeleníti az elérhetőségeket, közösségi hivatkozásokat,
+ * jogi tájékoztatókat és a fordításokból származó láblécszövegeket.
+ */
 import { translations } from "../i18n/translations";
 
+// A láblécben megjelenő közösségi oldalak magyar és angol neveit, URL-jeit és jelöléseit tárolja.
 const socialLinks = [
 	{
 		labelHu: translations.hu.contact.facebook,
@@ -76,6 +82,7 @@ const socialLinks = [
 				data-label-hu="Közösségi oldalak"
 				data-label-en="Social media"
 			>
+				{/* A közösségi hivatkozásokat a fenti adatokból egységes HTML-elemekké alakítja. */}
 				{socialLinks.map((social) => (
 					<a
 						href={social.href}
